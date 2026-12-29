@@ -1,0 +1,13 @@
+import {cp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
+import {resolve} from 'node:path';
+const output=resolve('dist/pages');
+if(!output.endsWith('dist\\pages')&&!output.endsWith('dist/pages'))throw Error('Invalid output');
+await rm(output,{recursive:true,force:true});
+await mkdir(output,{recursive:true});
+await cp('public',output,{recursive:true});
+const index=await readFile('public/index.html','utf8');
+await mkdir(output+'/tv',{recursive:true});
+await writeFile(output+'/tv/index.html',index);
+await writeFile(output+'/.nojekyll','');
+await writeFile(output+'/CNAME','narrowcasting.avwatletiek.nl\n');
+console.log('GitHub Pages artifact ready: '+output);

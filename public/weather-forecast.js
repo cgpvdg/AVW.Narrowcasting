@@ -1,3 +1,4 @@
+import {apiFetch} from './api-client.js';
 export function forecastDays(data){
  if(!Array.isArray(data?.days))return [];
  return data.days.filter(day=>/^\d{4}-\d{2}-\d{2}$/.test(day.date)&&Number.isFinite(Date.parse(day.date))).slice(0,5).map(day=>({...day,icon:typeof day.icon==='string'&&day.icon.startsWith('https://cdn.buienradar.nl/')?day.icon:'',rain:typeof day.rain==='number'?Math.max(0,Math.min(100,day.rain)):null}));
@@ -23,7 +24,7 @@ export function startForecast(root){
   }
   const credit=document.createElement('p');credit.className='forecast-credit';credit.textContent='Bron: Buienradar · landelijke verwachting'+(stale?' · bewaarde gegevens':'');target.append(credit);
  };
- const refresh=async()=>{try{const response=await fetch('/api/weather',{signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error();const data=await response.json();if(!forecastDays(data).length)throw Error();render(data);try{localStorage.setItem('avw-forecast',JSON.stringify(data))}catch{}}catch{try{render(JSON.parse(localStorage.getItem('avw-forecast')||'null'),true)}catch{render(null)}}};
+ const refresh=async()=>{try{const response=await apiFetch('/api/weather',{signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error();const data=await response.json();if(!forecastDays(data).length)throw Error();render(data);try{localStorage.setItem('avw-forecast',JSON.stringify(data))}catch{}}catch{try{render(JSON.parse(localStorage.getItem('avw-forecast')||'null'),true)}catch{render(null)}}};
  try{const data=JSON.parse(localStorage.getItem('avw-forecast')||'null');if(data)render(data,true)}catch{}
  refresh();const timer=setInterval(refresh,900000);return()=>{stopped=true;clearInterval(timer)};
 }

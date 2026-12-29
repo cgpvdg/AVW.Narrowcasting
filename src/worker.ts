@@ -2,16 +2,29 @@ import {configured,uploadImage,destroyImage,type CloudinaryEnv} from './cloudina
 interface Env extends CloudinaryEnv { DB: D1Database; ASSETS: Fetcher; ADMIN_PASSWORD?: string }
 const json = (data: unknown, status = 200) => Response.json(data, {status, headers: {'Cache-Control':'no-store'}});
 const digest = async (text: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))).map(b=>b.toString(16).padStart(2,'0')).join('');
+const FRONTEND='https://narrowcasting.avwatletiek.nl';
+function allowedOrigin(request:Request){const origin=request.headers.get('Origin');return origin===new URL(request.url).origin||origin===FRONTEND}
 export default {
  async fetch(request: Request, env: Env): Promise<Response> {
-  try { return await handle(request, env); }
-  catch (e) { console.error(e); return json({error:'Er ging iets mis. Probeer het opnieuw.'},500); }
+  let response:Response;
+  if(request.method==='OPTIONS')response=new Response(null,{status:allowedOrigin(request)?204:403});
+  else try { response=await handle(request, env); }
+  catch (e) { console.error(e); response=json({error:'Er ging iets mis. Probeer het opnieuw.'},500); }
+  const headers=new Headers(response.headers);
+  if(allowedOrigin(request)){
+   headers.set('Access-Control-Allow-Origin',request.headers.get('Origin')!);
+   headers.set('Access-Control-Allow-Methods','GET,HEAD,POST,DELETE,OPTIONS');
+   headers.set('Access-Control-Allow-Headers','Content-Type,Authorization,Range');
+   headers.set('Access-Control-Expose-Headers','Content-Length,Content-Range');
+   headers.append('Vary','Origin');
+  }
+  return new Response(response.body,{status:response.status,headers});
  }
 };
 async function handle(request: Request, env: Env): Promise<Response> {
  const url = new URL(request.url), path = url.pathname;
  if (!path.startsWith('/api/') && !path.startsWith('/media/')) return env.ASSETS.fetch(request);
- if (!['GET','HEAD'].includes(request.method) && request.headers.get('Origin') !== url.origin) return json({error:'Ongeldige herkomst.'},403);
+ if (!['GET','HEAD'].includes(request.method) && !allowedOrigin(request)) return json({error:'Ongeldige herkomst.'},403);
  if (path === '/api/login' && request.method === 'POST') {
   if (!env.ADMIN_PASSWORD) return json({error:'Stel eerst het beheerderswachtwoord in op de server.'},503);
   const ip = request.headers.get('CF-Connecting-IP') || 'local', now = Date.now();
@@ -25,6 +38,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   await env.DB.batch([env.DB.prepare('DELETE FROM login_attempts WHERE ip=? OR reset_at<?').bind(ip,now),env.DB.prepare('DELETE FROM sessions WHERE expires<?').bind(now)]);
   const token = crypto.randomUUID()+crypto.randomUUID();
   await env.DB.prepare('INSERT INTO sessions VALUES (?,?)').bind(await digest(token),now+86400000).run();
+  if(request.headers.get('Origin')!==url.origin)return json({token});
   return new Response('{}',{headers:{'Content-Type':'application/json','Set-Cookie':`session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${url.protocol==='https:'?'; Secure':''}`}});
  }
  if (path === '/api/playlist' && request.method==='GET') {
@@ -75,7 +89,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const headers=new Headers(response.headers);headers.set('Content-Type',file!.type);headers.set('X-Content-Type-Options','nosniff');
   return new Response(response.body,{status:response.status,headers});
  }
- const cookie = request.headers.get('Cookie')?.match(/(?:^|;\s*)session=([^;]+)/)?.[1];
+ const cookie = request.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1]||request.headers.get('Cookie')?.match(/(?:^|;\s*)session=([^;]+)/)?.[1];
  const session = cookie && await env.DB.prepare('SELECT token FROM sessions WHERE token=? AND expires>?').bind(await digest(cookie),Date.now()).first();
  if (!session) return json({error:'Log in om verder te gaan.'},401);
  if (path==='/api/session') return json({authenticated:true});

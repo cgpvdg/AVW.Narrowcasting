@@ -1,11 +1,11 @@
 # AVW Clubscherm
 
-Online CMS: https://avw-narrowcasting.avw-narrowcasting.workers.dev/
-Tv: https://avw-narrowcasting.avw-narrowcasting.workers.dev/tv
+Online CMS: https://narrowcasting.avwatletiek.nl/
+Tv: https://narrowcasting.avwatletiek.nl/tv/
 
 ## Huidige hosting
 
-Cloudflare Workers Static Assets en D1, zonder R2. Afbeeldinguploads zijn lokaal en online gekoppeld aan Cloudinary. De online database bevat migraties 0001 t/m 0004. Bestaande online afbeeldingen zijn naar Cloudinary overgezet met behoud van hun mediaverwijzingen. De vier bestaande berichten en vier mediabestanden zijn overgenomen. Het beheerderswachtwoord staat als Cloudflare-secret ADMIN_PASSWORD. Het lokale wachtwoord staat in het genegeerde bestand .dev.vars; deel dit niet.
+GitHub Pages verzorgt de website en tv-speler. De API en database blijven bij Cloudflare Workers en D1, zonder R2. Afbeeldinguploads zijn lokaal en online gekoppeld aan Cloudinary. De online database bevat migraties 0001 t/m 0004. Bestaande online afbeeldingen zijn naar Cloudinary overgezet met behoud van hun mediaverwijzingen. De vier bestaande berichten en vier mediabestanden zijn overgenomen. Het beheerderswachtwoord staat als Cloudflare-secret ADMIN_PASSWORD. Het lokale wachtwoord staat in het genegeerde bestand .dev.vars; deel dit niet.
 
 De mediabibliotheek ondersteunt Cloudinary-afbeeldingen (JPG, PNG, WebP, maximaal 8 MB). Uploads worden maximaal 1920 pixels en als WebP opgeslagen. Bestanden die nog in berichten worden gebruikt, kunnen niet worden verwijderd. Meegeleverde bestanden blijven beschikbaar en kunnen bij een publicatie verwijderd worden. Nieuwe video-uploads zijn nog niet ondersteund. R2 is niet geactiveerd.
 
@@ -15,7 +15,9 @@ Node.js 22 of nieuwer. Voer npm install uit, daarna npm run db:local en npm run 
 
 Controles: npm run check en npm test. De integratietest is node tests/api.integration.mjs en gebruikt de lokale server. Met TEST_ORIGIN kan de online server worden getest; de test maakt eigen tijdelijke berichten aan en ruimt ze op.
 
-Publiceren: npm run deploy. Databasemigraties: npm run db:remote. De ID in wrangler.jsonc verwijst naar de bestaande productie-database. Voer geen nieuwe databasecreatie uit bij een gewone update. Exportbestanden met inhoud staan in .wrangler/export en worden niet ingecheckt. Het script scripts/export-local.mjs is bedoeld voor een eenmalige export vanuit een oudere lokale versie met uploads, niet voor de huidige vaste bibliotheek.
+Elke push naar main publiceert automatisch de website via .github/workflows/pages.yml, na TypeScript-controle en unit tests. Het Pages-artifact bevat alleen public/ plus de tv-route en CNAME. Het subdomein narrowcasting verwijst bij TransIP met een CNAME naar cgpvdg.github.io. GitHub Pages gebruikt narrowcasting.avwatletiek.nl als custom domain en verzorgt HTTPS.
+
+Backendwijzigingen publiceren: npm run deploy (Cloudflare). Deze backendpublicatie gebeurt vooralsnog lokaal; hiervoor staat geen Cloudflare API-token in GitHub. Databasemigraties: npm run db:remote. De ID in wrangler.jsonc verwijst naar de bestaande productie-database. Voer geen nieuwe databasecreatie uit bij een gewone update. Exportbestanden met inhoud staan in .wrangler/export en worden niet ingecheckt. Het script scripts/export-local.mjs is bedoeld voor een eenmalige export vanuit een oudere lokale versie met uploads, niet voor de huidige vaste bibliotheek.
 
 ## Tv-speler
 
@@ -27,9 +29,9 @@ De appbasis en gepubliceerde media worden lokaal opgeslagen na de eerste online 
 
 ## Beheer en kosten
 
-De toepassing gebruikt één gedeeld beheerderswachtwoord en sessies van 24 uur. Individuele accounts zijn nog niet aanwezig. Gepubliceerde inhoud en mediabestanden zijn publiek toegankelijk. Gebruik alleen media die publiek mogen worden getoond.
+De toepassing gebruikt één gedeeld beheerderswachtwoord en sessies van 24 uur. Individuele accounts zijn nog niet aanwezig. Op het Pages-domein bewaart de browser de sessie in sessionStorage; de API staat alleen deze HTTPS-herkomst toe. Gepubliceerde inhoud en mediabestanden zijn publiek toegankelijk. Gebruik alleen media die publiek mogen worden getoond.
 
-Workers en D1 gebruiken hun gratis quota. Er is geen betaald Workers-abonnement of R2-opslag geactiveerd. Een eigen domein wordt afzonderlijk aangeschaft en later via Cloudflare Domains & Routes gekoppeld.
+Workers en D1 gebruiken hun gratis quota. Er is geen betaald Workers-abonnement of R2-opslag geactiveerd. Het eigen subdomein is via TransIP aan GitHub Pages gekoppeld. De gratis diensten hebben gebruikslimieten.
 
 Maak periodiek een D1-export met npx wrangler d1 export DB --remote --output backup.sql en bewaar de bronbestanden inclusief public/assets/library. Schermstatus/heartbeat en een back-upinterface zijn nog niet gebouwd.
 
