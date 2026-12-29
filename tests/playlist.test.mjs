@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {activeItems,splitPlaylist} from '../public/playlist.js';
+const now=new Date('2026-11-04T12:00:00Z');
+const item=(id,extra={})=>({id,type:'news',published:1,position:0,...extra});
+test('agenda-only items stay in the agenda without entering the slide loop',()=>{const event=item('agenda-only',{type:'event',event_at:'2026-11-05',show_as_slide:0});const playlist=splitPlaylist([event],now);assert.equal(playlist.slides.length,0);assert.deepEqual(playlist.events.map(i=>i.id),['agenda-only']);assert.equal(splitPlaylist([{...event,show_as_slide:1}],now).slides.length,1)});
+test('explicit publication end keeps past activities in the slides, outside upcoming agenda',()=>{const event=item('recap',{type:'event',event_at:'2026-11-01',end:'2026-11-05T00:00:00Z'});const playlist=splitPlaylist([event],now);assert.deepEqual(playlist.slides.map(i=>i.id),['recap']);assert.equal(playlist.events.length,0);assert.equal(splitPlaylist([event],new Date(event.end)).slides.length,0)});
+test('date-only activities stay in the agenda throughout their Amsterdam calendar day',()=>{const event=item('today',{type:'event',event_at:'2026-11-04'});assert.equal(splitPlaylist([event],new Date('2026-11-04T22:59:59Z')).events.length,1);assert.equal(splitPlaylist([event],new Date('2026-11-04T23:00:00Z')).slides.length,0)});
+test('legacy activity timestamps use their Amsterdam date',()=>{assert.equal(splitPlaylist([item('legacy',{type:'event',event_at:'2026-11-04T23:30:00Z'})],new Date('2026-11-05T20:00:00Z')).events.length,1)});
+test('planning excludes drafts, future and expired items at boundaries',()=>{assert.deepEqual(activeItems([item('active',{start:now.toISOString()}),item('draft',{published:0}),item('future',{start:'2026-11-05T00:00:00Z'}),item('expired',{end:now.toISOString()})],now).map(i=>i.id),['active'])});
+test('sponsors do not enter slides and agenda is chronological',()=>{const p=splitPlaylist([item('s',{type:'sponsor'}),item('b',{type:'event',event_at:'2026-11-06T12:00:00Z'}),item('a',{type:'event',event_at:'2026-11-05T12:00:00Z'}),item('old',{type:'event',event_at:'2026-11-01T12:00:00Z'})],now);assert.deepEqual(p.sponsors.map(i=>i.id),['s']);assert.deepEqual(p.events.map(i=>i.id),['a','b']);assert.equal(p.slides.length,2)});

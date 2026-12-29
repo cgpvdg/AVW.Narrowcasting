@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {renderPage} from '../public/page-layout.js';
+const esc=s=>String(s??'').replaceAll('<','&lt;').replaceAll('"','&quot;');
+const context={sponsors:[{title:'Clubpartner',media:'/media/logo'}],events:[]};
+const render=layout=>renderPage({title:'Clubnieuws',type:'news',layout},context,esc,String);
+test('standard always has agenda, even without upcoming activities',()=>{assert.match(render(undefined),/Op de agenda/);assert.match(render(undefined),/Binnenkort nieuwe activiteiten/)});
+test('fullscreen renders content without a sidebar',()=>{assert.match(render('fullscreen'),/Clubnieuws/);assert.doesNotMatch(render('fullscreen'),/<aside/)});
+test('sponsor page shows circular logos and a subtle heading without sponsor captions',()=>{assert.match(render('sponsors'),/Onze sponsoren/);assert.match(render('sponsors'),/\/media\/logo/);assert.doesNotMatch(render('sponsors'),/Clubnieuws|<figcaption/);assert.match(render('sponsors'),/sponsor-bubble/)});
+test('news and weather use their respective widgets',()=>{assert.match(render('news'),/data-news-feed/);assert.match(render('weather'),/gadgets.buienradar.nl/);assert.match(render('weather'),/wieringerwerf/)});
+test('dedicated news separates the feature from the headlines and omits club content',()=>{const html=render('news-only');assert.match(html,/data-featured-news/);assert.match(html,/data-news-headlines/);assert.doesNotMatch(html,/Clubnieuws/)});
+test('dedicated weather shows radar beside the five-day forecast',()=>{const html=render('weather-only');assert.match(html,/gadgets.buienradar.nl/);assert.match(html,/data-weather-forecast/);assert.doesNotMatch(html,/Clubnieuws|<aside|<h1/)});

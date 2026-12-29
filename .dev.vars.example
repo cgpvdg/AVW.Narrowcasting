@@ -1,0 +1,4 @@
+ADMIN_PASSWORD="kies-een-lang-uniek-wachtwoord"
+CLOUDINARY_CLOUD_NAME="jouw-cloud-name"
+CLOUDINARY_API_KEY="jouw-api-key"
+CLOUDINARY_API_SECRET="jouw-api-secret"

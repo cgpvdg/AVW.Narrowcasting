@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {syncPlaylist} from '../public/player-sync.js';
+const sponsor={id:'new-sponsor',type:'sponsor',published:1};
+const setup=extra=>({fetchPlaylist:async()=>({items:[sponsor]}),readSaved:()=>[],save:()=>{},cacheMedia:async()=>{},...extra});
+test('server changes reach the display before media caching finishes',async()=>{const calls=[];await syncPlaylist(setup({onItems:items=>{assert.deepEqual(items,[sponsor]);calls.push('display')},cacheMedia:async()=>{calls.push('cache')}}));assert.deepEqual(calls,['display','cache'])});
+test('cache failure keeps new sponsor and online status',async()=>{const state=await syncPlaylist(setup({cacheMedia:async()=>{throw Error('206 cannot be cached')}}));assert.deepEqual(state.items,[sponsor]);assert.equal(state.offline,false);assert.equal(state.cacheWarning,true)});
+test('blocked browser storage does not undo a successful refresh',async()=>{const state=await syncPlaylist(setup({save:()=>{throw Error('quota')}}));assert.deepEqual(state.items,[sponsor]);assert.equal(state.offline,false)});
+test('network failure uses stored playlist',async()=>{const state=await syncPlaylist(setup({fetchPlaylist:async()=>{throw Error('offline')},readSaved:()=>[sponsor]}));assert.deepEqual(state.items,[sponsor]);assert.equal(state.offline,true)});
+test('network and storage failure preserves the current playlist',async()=>{const state=await syncPlaylist(setup({fetchPlaylist:async()=>{throw Error()},readSaved:()=>{throw Error()},current:[sponsor]}));assert.deepEqual(state.items,[sponsor]);assert.equal(state.offline,true)});

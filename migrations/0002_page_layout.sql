@@ -1,0 +1,1 @@
+ALTER TABLE items ADD COLUMN layout TEXT NOT NULL DEFAULT 'standard';

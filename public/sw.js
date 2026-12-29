@@ -1,0 +1,4 @@
+const SHELL='avw-shell-v21';
+self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>c.addAll(['/tv','/app.js','/weather-forecast.js','/sponsor-colors.js','/editor-fields.js','/countdown.js','/playlist.js','/preview.js','/page-layout.js','/news-feed.js','/player-sync.js','/media-picker.js','/style.css','/assets/avw-logo.png','/assets/avw-watermark.png','/assets/avw-wordmark.png'])));self.skipWaiting()});
+self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(u.origin!==location.origin||e.request.method!=='GET'||u.pathname.startsWith('/api/'))return;if(u.pathname.startsWith('/media/')){e.respondWith(caches.open('avw-media-v1').then(async c=>(await c.match(e.request.url,{ignoreSearch:true}))||fetch(e.request)));return}e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||caches.match('/tv'))))});
